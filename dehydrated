@@ -1000,9 +1000,13 @@ http_request() {
     if [[ "${API}" = "1" ]] && [[ -n "${CA_NEW_REG:-}" ]] && [[ "${2}" = "${CA_NEW_REG:-}" ]] && [[ "${statuscode}" = "409" ]] && grep -q "Registration key is already in use" "${tempcont}"; then
       # do nothing
       :
-    # check for already-revoked warning
-    elif [[ -n "${CA_REVOKE_CERT:-}" ]] && [[ "${2}" = "${CA_REVOKE_CERT:-}" ]] && [[ "${statuscode}" = "409" ]]; then
-      grep -q "Certificate already revoked" "${tempcont}" && return
+    # check for already-revoked warning (ACMEv2 and legacy responses)
+    elif [[ -n "${CA_REVOKE_CERT:-}" ]] && [[ "${2}" = "${CA_REVOKE_CERT:-}" ]] && {
+      { [[ "${statuscode}" = "400" ]] && [[ "$(jsonsh < "${tempcont}" | get_json_string_value type)" = "urn:ietf:params:acme:error:alreadyRevoked" ]]; } ||
+      { [[ "${statuscode}" = "409" ]] && grep -q "Certificate already revoked" "${tempcont}"; }
+    }; then
+      rm -f "${tempcont}" "${tempheaders}"
+      return
     else
       if grep -q "urn:ietf:params:acme:error:badNonce" "${tempcont}"; then
         printf "badnonce %s" "$(grep -Eoi "^replay-nonce:.*$" "${tempheaders}" | sed 's/ //' | cut -d: -f2)"
@@ -1101,7 +1105,7 @@ signed_request() {
     data='{"protected": "'"${protected64}"'", "payload": "'"${payload64}"'", "signature": "'"${signed64}"'"}'
   fi
 
-  output="$(http_request post "${1}" "${data}")"
+  output="$(http_request post "${1}" "${data}")" || return $?
 
   if grep -qE "^badnonce " <<< "${output}"; then
     echo " ! Request failed (badNonce), retrying request..." >&2
