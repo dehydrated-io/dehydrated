@@ -1846,9 +1846,10 @@ parse_domains_txt() {
 }
 
 # normalize SAN lists
-# normalize IPv6 adresses, and sort alphabetically
+# normalize IPv6 addresses, and sort alphabetically
 normalize_san_list() {
-  cat | awk '{print tolower($0)}' | _sed 's/ $//' | _sed 's/^ //' | ipv6_normalize | tr ' ' '\n' | sort -u | tr '\n' ' ' | _sed 's/ $//'
+  # Compare SANs bytewise: locale collation can treat wildcard and non-wildcard names as equal.
+  cat | awk '{print tolower($0)}' | _sed 's/ $//' | _sed 's/^ //' | ipv6_normalize | tr ' ' '\n' | LC_ALL=C sort -u | tr '\n' ' ' | _sed 's/ $//'
 }
 
 # Usage: --cron (-c)
