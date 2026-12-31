@@ -420,6 +420,7 @@ load_config() {
   CURL_OPTS=
   DOMAINS_D=
   DOMAINS_TXT=
+  TEMP_DOMAINS_TXT=
   HOOK=
   PREFERRED_CHAIN=
   HOOK_CHAIN="no"
@@ -1027,7 +1028,7 @@ http_request() {
       rm -f "${tempheaders}"
 
       # remove temporary domains.txt file if used
-      [[ "${COMMAND:-}" = "sign_domains" && -n "${PARAM_DOMAIN:-}" && -n "${DOMAINS_TXT:-}" ]] && rm "${DOMAINS_TXT}"
+      [[ -n "${TEMP_DOMAINS_TXT:-}" ]] && rm -f "${TEMP_DOMAINS_TXT}"
       _exiterr
     fi
   fi
@@ -1866,7 +1867,8 @@ command_sign_domains() {
   fi
 
   if [[ -n "${PARAM_DOMAIN:-}" ]]; then
-    DOMAINS_TXT="$(_mktemp)"
+    TEMP_DOMAINS_TXT="$(_mktemp)"
+    DOMAINS_TXT="${TEMP_DOMAINS_TXT}"
     if [[ -n "${PARAM_ALIAS:-}" ]]; then
       printf "%s > %s" "${PARAM_DOMAIN}" "${PARAM_ALIAS}" > "${DOMAINS_TXT}"
     else
@@ -2057,7 +2059,7 @@ command_sign_domains() {
   reset_configvars
 
   # remove temporary domains.txt file if used
-  [[ -n "${PARAM_DOMAIN:-}" ]] && rm -f "${DOMAINS_TXT}"
+  [[ -n "${TEMP_DOMAINS_TXT:-}" ]] && rm -f "${TEMP_DOMAINS_TXT}"
 
   [[ -n "${HOOK}" ]] && ("${HOOK}" "exit_hook" || echo 'exit_hook returned with non-zero exit code!' >&2)
   if [[ "${AUTO_CLEANUP}" == "yes" ]]; then
